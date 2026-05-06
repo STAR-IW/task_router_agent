@@ -1,0 +1,120 @@
+{
+  "name": "Task Router Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "task-router",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "id": "bc29d0e4-cb35-4a2b-8b69-7145384d85aa",
+      "name": "Webhook",
+      "webhookId": "106e4c79-0188-4a14-b1a9-e1c5b12e271a"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a task router. The user will send you a message.\nYour job is to extract the intent and return ONLY a JSON object, nothing else.\nNo markdown, no backticks, no explanation, no extra text.\n\nIf the user wants to send an email, return:\n{\n  \"action\": \"send_email\",\n  \"data\": {\n    \"to\": \"the email address or person mentioned\",\n    \"subject\": \"a suitable subject\",\n    \"body\": \"the message body\"\n  }\n}\n\nIf you are not sure, return:\n{\n  \"action\": \"unknown\",\n  \"data\": {}\n}\n\nUser message: {{ $json.body.message }}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [416, 0],
+      "id": "9277bd00-4cec-4ec4-95ab-2eb545ab408e",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-lite-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [624, 0],
+      "id": "73134437-d1e1-4a52-aaf7-f0b9551492c9",
+      "name": "Google Gemini Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst raw = $input.first().json.text;\nconst parsed = JSON.parse(raw);\nreturn [{json: parsed}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [768, 0],
+      "id": "42608f6f-6601-415d-8a9c-a3db18d3415d",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5432f276-9a6b-475c-bea0-259daa6ee776",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "send_email",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [976, 0],
+      "id": "0e8aa425-a245-4ad5-8aee-b677e9bb11d0",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.data.to }}",
+        "subject": "={{ $json.data.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.data.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [1184, -48],
+      "id": "4423c87a-9fcc-49d6-8504-141dfeb3a8c8",
+      "name": "Send a message"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [[{"node": "Basic LLM Chain", "type": "ai_languageModel", "index": 0}]]
+    },
+    "Webhook": {
+      "main": [[{"node": "Basic LLM Chain", "type": "main", "index": 0}]]
+    },
+    "Basic LLM Chain": {
+      "main": [[{"node": "Code in JavaScript", "type": "main", "index": 0}]]
+    },
+    "Code in JavaScript": {
+      "main": [[{"node": "If", "type": "main", "index": 0}]]
+    },
+    "If": {
+      "main": [[{"node": "Send a message", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
